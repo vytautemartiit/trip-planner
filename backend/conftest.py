@@ -1,8 +1,11 @@
 import json
+import os
 from datetime import date
 
 import pytest
 from fastapi.testclient import TestClient
+
+os.environ.pop("DATABASE_URL", None)  # tests never touch the real site's database
 
 import auth
 import chat
@@ -15,7 +18,7 @@ from main import app
 
 @pytest.fixture
 def client(tmp_path):
-    db.set_db_path(str(tmp_path / "test.db"))
+    db.use_test_database(str(tmp_path / "test.db"))  # SQLite, or TEST_DATABASE_URL
     auth.PBKDF2_ITERATIONS = 1_000  # keep tests fast; production uses 600 000
     auth._failed_logins.clear()
     auth._ip_events.clear()

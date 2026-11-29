@@ -6,7 +6,8 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 COPY *.py ./
 
-# Keep the SQLite database on a mounted volume so accounts and chats survive restarts
+# The hosted site keeps its data in PostgreSQL (DATABASE_URL). Without it, SQLite is used – keep that on a
+# mounted volume so accounts and chats survive restarts
 ENV APP_DB=/data/trip_planner.db
 RUN mkdir -p /data
 VOLUME ["/data"]

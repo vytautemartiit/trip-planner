@@ -1,5 +1,9 @@
 {
   "devDependencies": {
     "vite-plugin-pwa": "^1.3.0"
+  },
+  "dependencies": {
+    "@neon/config": "^1.14.8",
+    "@neon/env": "^2.1.11"
   }
 }

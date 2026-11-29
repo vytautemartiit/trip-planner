@@ -5,3 +5,5 @@ python-multipart
 pypdf
 pytest
 httpx
+psycopg[binary]
+psycopg-pool

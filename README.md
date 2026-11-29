@@ -47,7 +47,7 @@ and most other providers are paid or partner-only.
 ## Tech stack
 
 - **Frontend:** React 19, Vite, Leaflet, lucide-react; hand-written CSS (no UI library); Vitest
-- **Backend:** Python 3.12, FastAPI, SQLite, pypdf; pytest
+- **Backend:** Python 3.12, FastAPI, PostgreSQL (SQLite locally), pypdf; pytest
 - **Hosting:** GitHub Pages (frontend), Render (backend, Docker); GitHub Actions for tests and deploys
 
 ```
@@ -101,16 +101,17 @@ cd frontend && npm test && npm run lint
 
 - **Frontend** – every push to `main` builds `frontend/` and publishes it to GitHub Pages
   (`.github/workflows/deploy.yml`). The repository variable `VITE_API_URL` holds the backend address.
-- **Backend** – `backend/Dockerfile`, listening on `$PORT`. On Render's free plan the SQLite database is wiped on
-  restart; mount a volume at `/data` to keep it.
+- **Backend** – `backend/Dockerfile`, listening on `$PORT`. Set `DATABASE_URL` to a PostgreSQL database (a free
+  [Neon](https://neon.tech) database works) so accounts and chats survive restarts. Without it the backend uses
+  SQLite, which Render's free plan wipes on every restart.
   Optional environment variables: `TICKETMASTER_API_KEY` (events), `ADMIN_TOKEN` (`GET /safety/reports`).
-- **Tests** run on every push and pull request (`.github/workflows/ci.yml`).
+- **Tests** run on every push and pull request (`.github/workflows/ci.yml`), the backend ones on both SQLite
+  and PostgreSQL. Locally, `TEST_DATABASE_URL=<postgres url> pytest` runs them on PostgreSQL (that database is wiped).
 
 ## Next steps
 
 - Real flight and hotel prices (e.g. a small paid plan, cached once a day)
 - A smarter split of days between countries (cheaper cities get more days)
-- A database that survives restarts
 
 ---
 
@@ -162,7 +163,7 @@ dauguma kitų tiekėjų yra mokami arba tik partneriams.
 ## Technologijos
 
 - **Frontend:** React 19, Vite, Leaflet, lucide-react; savas CSS (be UI bibliotekų); Vitest
-- **Backend:** Python 3.12, FastAPI, SQLite, pypdf; pytest
+- **Backend:** Python 3.12, FastAPI, PostgreSQL (lokaliai SQLite), pypdf; pytest
 - **Talpinimas:** GitHub Pages (frontend), Render (backend, Docker); GitHub Actions testams ir diegimui
 
 API, paleidimo lokaliai ir diegimo instrukcijos – [angliškoje dalyje](#api) (komandos tos pačios).
@@ -171,4 +172,3 @@ API, paleidimo lokaliai ir diegimo instrukcijos – [angliškoje dalyje](#api) (
 
 - Tikros skrydžių ir viešbučių kainos (pvz., mažas mokamas planas, atnaujinamas kartą per dieną)
 - Protingesnis dienų padalijimas tarp šalių (pigesniuose miestuose – daugiau dienų)
-- Duomenų bazė, kuri nedingsta po serverio perkrovimo

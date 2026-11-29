@@ -6,3 +6,6 @@ node_modules/
 # chat database (created when the backend starts)
 *.db
 *.db-journal
+.env.*
+!.env.example
+.neon
