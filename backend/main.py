@@ -1,3 +1,5 @@
+import os
+
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from calculator import calculate_trip_cost, find_destinations_within_budget, find_multi_country_trips
@@ -22,10 +24,14 @@ app.include_router(travel_router)
 app.include_router(meet_router)
 app.include_router(safety_router)
 
+# Only our own site (and local development) may call the API from a browser. The login token travels in
+# a header, not a cookie, so no credentials mode is needed. ALLOWED_ORIGINS overrides the list.
+DEFAULT_ORIGINS = "https://vytautemartiit.github.io,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173"
+ALLOWED_ORIGINS = [o.strip() for o in os.environ.get("ALLOWED_ORIGINS", DEFAULT_ORIGINS).split(",") if o.strip()]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
+    allow_origins=ALLOWED_ORIGINS,
     allow_methods=["*"],
     allow_headers=["*"],
 )

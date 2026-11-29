@@ -3,6 +3,9 @@ Paskyros (accounts): sign up, log in, log out, and syncing saved tickets.
 
 Passwords are stored as salted PBKDF2-SHA256 hashes. Logging in returns a random session
 token that the browser sends as "Authorization: Bearer <token>"; only its hash is stored.
+
+Guessing is slowed down twice: one username locks for a minute after 5 wrong passwords, and one
+network (IP address) may only make a limited number of wrong logins and new accounts per window.
 """
 
 import hashlib
@@ -14,7 +17,7 @@ import secrets
 import time
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Response
+from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 
 import db as database
@@ -29,14 +32,47 @@ LOCKOUT_SECONDS = 60
 MAX_TICKETS = 200
 MAX_TICKETS_BYTES = 500_000
 
+# Per network (IP address): wrong logins in 15 minutes, new accounts in an hour
+MAX_FAILED_LOGINS_PER_IP = 20
+FAILED_LOGIN_WINDOW = 15 * 60
+MAX_SIGNUPS_PER_IP = 5
+SIGNUP_WINDOW = 3600
+
 USERNAME_RE = re.compile(r"^[a-z0-9_.-]{3,30}$")
 _failed_logins = {}  # username -> (count, locked_until)
+_ip_events = {}  # (kind, ip) -> [timestamps]
 
 
 # ---------- helpers ----------
 
 def _now():
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def client_ip(request):
+    """The visitor's address. Render sits behind Cloudflare, which puts the real one in CF-Connecting-IP."""
+    h = request.headers
+    ip = h.get("cf-connecting-ip") or h.get("true-client-ip") or h.get("x-forwarded-for", "").split(",")[0]
+    return ip.strip() or (request.client.host if request.client else "unknown")
+
+
+def _recent(kind, ip, window):
+    now = time.time()
+    if len(_ip_events) > 10_000:  # forget networks that went quiet, so memory stays small
+        for key in [k for k, times in _ip_events.items() if not times or times[-1] < now - 3600]:
+            del _ip_events[key]
+    times = [t for t in _ip_events.get((kind, ip), []) if t > now - window]
+    _ip_events[(kind, ip)] = times
+    return times
+
+
+def _limit(kind, ip, limit, window, message):
+    if len(_recent(kind, ip, window)) >= limit:
+        raise HTTPException(429, message)
+
+
+def _record(kind, ip):
+    _ip_events.setdefault((kind, ip), []).append(time.time())
 
 
 def _hash_token(token):
@@ -164,6 +200,11 @@ class PasswordIn(BaseModel):
     password: str = Field(max_length=200)
 
 
+class PasswordChangeIn(BaseModel):
+    current_password: str = Field(max_length=200)
+    new_password: str = Field(max_length=200)
+
+
 class TicketsIn(BaseModel):
     tickets: list[dict]
 
@@ -171,7 +212,10 @@ class TicketsIn(BaseModel):
 # ---------- endpoints ----------
 
 @router.post("/auth/register")
-def register(body: SignUpIn):
+def register(body: SignUpIn, request: Request):
+    ip = client_ip(request)
+    _limit("signup", ip, MAX_SIGNUPS_PER_IP, SIGNUP_WINDOW,
+           "Too many new accounts from this network. Try again later")
     if not body.accept_terms:
         raise HTTPException(400, "Please confirm you're 18 or older and agree to the Terms and Privacy policy")
     username = _clean_username(body.username)
@@ -192,11 +236,15 @@ def register(body: SignUpIn):
         )
         token = _new_session(conn, user_id)
         user = conn.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone()
+    _record("signup", ip)
     return {"token": token, "user": _public(user)}
 
 
 @router.post("/auth/login")
-def login(body: LogInIn):
+def login(body: LogInIn, request: Request):
+    ip = client_ip(request)
+    _limit("login", ip, MAX_FAILED_LOGINS_PER_IP, FAILED_LOGIN_WINDOW,
+           "Too many attempts from this network. Try again later")
     username = body.username.strip().lower()
     count, locked_until = _failed_logins.get(username, (0, 0))
     if locked_until > time.time():
@@ -206,6 +254,7 @@ def login(body: LogInIn):
         user = conn.execute("SELECT * FROM users WHERE username = ?", (username,)).fetchone()
         if user is None or not verify_password(body.password, user["password_hash"]):
             count += 1
+            _record("login", ip)
             _failed_logins[username] = (
                 (0, time.time() + LOCKOUT_SECONDS) if count >= MAX_FAILED_LOGINS else (count, 0)
             )
@@ -247,6 +296,20 @@ def update_me(body: ProfileIn, user=Depends(current_user)):
             if guide and guide_city_country(guide["city"]) != changes["home_country"]:
                 conn.execute("DELETE FROM local_guides WHERE user_id = ?", (user["id"],))
     return _public({**user, **changes})
+
+
+@router.post("/auth/password")
+def change_password(body: PasswordChangeIn, authorization: str | None = Header(default=None),
+                    user=Depends(current_user)):
+    """Change the password. You stay logged in here; every other device is logged out."""
+    if not verify_password(body.current_password, user["password_hash"]):
+        raise HTTPException(401, "Wrong password")
+    _check_password(body.new_password)
+    this_session = _hash_token(_token_from(authorization))
+    with database.db() as conn:
+        conn.execute("UPDATE users SET password_hash = ? WHERE id = ?", (hash_password(body.new_password), user["id"]))
+        conn.execute("DELETE FROM sessions WHERE user_id = ? AND token_hash != ?", (user["id"], this_session))
+    return {"ok": True}
 
 
 @router.post("/auth/delete-account", status_code=204)

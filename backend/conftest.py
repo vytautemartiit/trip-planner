@@ -18,6 +18,8 @@ def client(tmp_path):
     db.set_db_path(str(tmp_path / "test.db"))
     auth.PBKDF2_ITERATIONS = 1_000  # keep tests fast; production uses 600 000
     auth._failed_logins.clear()
+    auth._ip_events.clear()
+    auth.MAX_SIGNUPS_PER_IP = 1_000  # tests sign up many people from one address
     chat.MIN_SECONDS_BETWEEN_MESSAGES = 0
     meet.MIN_SECONDS_BETWEEN_MESSAGES = 0
     travel._cache.clear()

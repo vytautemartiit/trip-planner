@@ -1460,6 +1460,31 @@ svg.filled {
 .link.small { font-size: 12px; }
 .link.danger { color: var(--danger); }
 
+.form-ok {
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--good-bg);
+  color: var(--good-ink);
+  font-size: 13px;
+}
+
+.password-change {
+  display: grid;
+  gap: 8px;
+}
+
+.password-actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 12px;
+}
+
+.password-toggle {
+  justify-self: start;
+}
+
 .form-error {
   margin: 0;
   padding: 10px 14px;

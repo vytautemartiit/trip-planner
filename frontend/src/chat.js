@@ -1,5 +1,5 @@
 import { BASE_URL } from './api'
-import { locale } from './i18n'
+import { locale, tr } from './i18n'
 
 // ---------- what this browser remembers ----------
 
@@ -85,6 +85,12 @@ export const authApi = {
   me: (token) => call('/auth/me', { token }),
   rename: (token, displayName) => call('/auth/me', { token, method: 'PATCH', body: { display_name: displayName } }),
   updateProfile: (token, fields) => call('/auth/me', { token, method: 'PATCH', body: fields }),
+  changePassword: (token, currentPassword, newPassword) =>
+    call('/auth/password', {
+      token,
+      method: 'POST',
+      body: { current_password: currentPassword, new_password: newPassword },
+    }),
   deleteAccount: (token, password) => call('/auth/delete-account', { token, method: 'POST', body: { password } }),
   getTickets: (token) => call('/account/tickets', { token }),
   putTickets: (token, tickets) => call('/account/tickets', { token, method: 'PUT', body: { tickets } }),
@@ -168,7 +174,7 @@ export const sameStays = (a, b) =>
     s.start_date === b[i].start_date && s.end_date === b[i].end_date)
 
 // Friendly text for a failed request (no status = the server could not be reached)
-export const errorText = (e) => (e?.status ? e.message : "Can't reach the server. Check that the backend is running.")
+export const errorText = (e) => tr(e?.status ? e.message : "Can't reach the server. Check that the backend is running.")
 
 // ---------- dates ----------
 
