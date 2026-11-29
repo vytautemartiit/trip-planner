@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { followScroll, onPressOutside, placePopup } from '../popup'
 import { locale, tr } from '../i18n'
 
@@ -121,7 +122,10 @@ export default function DatePicker({ value, onChange, min, placeholder = tr('Pic
         <span className="date-value">{value ? label(value) : placeholder}</span>
       </button>
 
-      {open && (
+      {/* Rendered into <body>: inside a card with a transform or overflow:hidden (like a ticket), a fixed
+          popup would be clipped and hidden under the card */}
+      {open &&
+        createPortal(
         <div
           ref={popRef}
           className="calendar"
@@ -203,7 +207,8 @@ export default function DatePicker({ value, onChange, min, placeholder = tr('Pic
               </button>
             )}
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
     </>
   )
